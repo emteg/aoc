@@ -311,7 +311,7 @@ internal static class Program
         int totalGoldStars = 0;
         ConsoleColor defaultColor = Console.ForegroundColor;
         
-        foreach (string dayDirectory in Directory.EnumerateDirectories(yearDirectory))
+        foreach (string dayDirectory in Directory.EnumerateDirectories(yearDirectory).OrderBy(d => int.Parse(d.Split(Path.DirectorySeparatorChar).Last())))
         {
             Console.ForegroundColor = defaultColor;
             
