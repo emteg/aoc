@@ -9,10 +9,9 @@ public static class Day05
     {
         Button[] buttons = ParseButtons(input.First().Split(' ')).ToArray();
         HashSet<int> uniqueDisplayValues = [];
-        
         foreach (IEnumerable<Button> sequence in GenerateSequences(buttons))
         {
-            FancyMicrowave microwave = new();
+            Microwave microwave = new();
             foreach (Button button in sequence) 
                 microwave.Push(button);
             
@@ -26,29 +25,63 @@ public static class Day05
     
     public static string Part2(IEnumerable<string> input)
     {
-        return string.Empty;
+        Button[] allButtons = ParseButtons(input.First().Split(' ')).ToArray();
+        
+        HashSet<int> uniqueDisplayValues = [0];
+        
+        Button[] startButtons = allButtons.Where(button => button.CanStartFromZero).ToArray();
+        Button[] middleButtons = allButtons.Where(button => !button.TurnsToZero).ToArray();
+
+        Queue<(Microwave Mv, Button[] SoFar, Button[] ToDo)> queue = [];
+        
+        foreach (Button btn in startButtons)
+        {
+            Microwave mv = new();
+            mv.Push(btn);
+            queue.Enqueue((mv, [btn], middleButtons));
+        }
+
+        while (queue.Count > 0)
+        {
+            (Microwave mv, Button[] soFar, Button[] toDo) = queue.Dequeue();
+            string sequence = $"{mv.Value}: {string.Join("", soFar)}";
+            if (uniqueDisplayValues.Add(mv.Value))
+                Console.Error.WriteLine(sequence);
+
+            foreach (Button btn in toDo)
+            {
+                int preview = mv.PushPreview(btn);
+                if (IsZeroOrTooBig(preview) || mv.Value == preview || uniqueDisplayValues.Contains(preview))
+                    continue;
+
+                Microwave nextMv = new(mv.Value);
+                nextMv.Push(btn);
+                queue.Enqueue((nextMv, [..soFar, btn], toDo));
+            }
+        }
+        
+        return uniqueDisplayValues.Sum().ToString();
     }
+
+    private static bool IsZeroOrTooBig(int preview) => preview is 0 or > 9999;
     
     public static string Part2Sample() => Part2(Sample.Lines());
 
     private static IEnumerable<IEnumerable<Button>> GenerateSequences(Button[] buttons)
     {
-        // no buttons
-        yield return [];
-        
         // one button
-        foreach (Button button in buttons)
+        foreach (Button button in buttons.Where(button => button.CanStartFromZero))
             yield return [button];
         
         // 2 buttons
-        foreach (Button b1 in buttons)
-            foreach (Button b2 in buttons)
+        foreach (Button b1 in buttons.Where(button => button.CanStartFromZero))
+            foreach (Button b2 in buttons.Where(button => !button.TurnsToZero))
                 yield return [b1, b2];
 
         // 3 buttons
-        foreach (Button b1 in buttons)
-            foreach (Button b2 in buttons)
-                foreach (Button b3 in buttons)
+        foreach (Button b1 in buttons.Where(button => button.CanStartFromZero))
+            foreach (Button b2 in buttons.Where(button => !button.TurnsToZero))
+                foreach (Button b3 in buttons.Where(button => !button.TurnsToZero))
                     yield return [b1, b2, b3];
     }
 
@@ -90,6 +123,7 @@ internal enum ButtonAction
     Backspace
 }
 
+[DebuggerDisplay("{ToString()}")]
 internal struct Button
 {
     public ButtonAction Action;
@@ -103,6 +137,12 @@ internal struct Button
     
     /// <summary> Only for action Replace: what Value should be replaced with.</summary>
     public int ReplaceWith;
+    
+    public bool CanStartFromZero => (Action is ButtonAction.Replace && Value == 0 && ReplaceWith != 0) ||
+                                    (Action is ButtonAction.Append && Value > 0);
+
+    public bool TurnsToZero => (Action is ButtonAction.Replace && ReplaceWith == 0) ||
+                               (Action is ButtonAction.Multiply && Value == 0);
 
     public static Button Backspace() => new()
     {
@@ -138,21 +178,35 @@ internal struct Button
         Action = ButtonAction.Append,
         Value = i,
     };
+
+    public override string ToString()
+    {
+        return Action switch
+        {
+            ButtonAction.Append => $"[{Value}]",
+            ButtonAction.Backspace => "[bksp]",
+            ButtonAction.Divide => $"[/{Value}]",
+            ButtonAction.Multiply => $"[*{Value}]",
+            ButtonAction.Replace => $"[{Value}->{ReplaceWith}]",
+            ButtonAction.ToOctal => "[oct]",
+            _ => Action.ToString()
+        };
+    }
 }
 
 [DebuggerDisplay("{Display}")]
-internal struct FancyMicrowave
+internal struct Microwave
 {
     public string Display { get; private set; }
     public int Value { get; private set; }
 
-    public FancyMicrowave()
+    public Microwave()
     {
         Display = "0";
         Value = 0;
     }
     
-    public FancyMicrowave(int value)
+    public Microwave(int value)
     {
         Value = value;
         Display = value.ToString();
