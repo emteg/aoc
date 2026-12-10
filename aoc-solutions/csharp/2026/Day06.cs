@@ -1,4 +1,5 @@
-﻿using Common;
+﻿using System.Drawing;
+using Common;
 
 namespace _2026;
 
@@ -6,10 +7,11 @@ internal struct Light
 {
     public int Id { get; }
     public int ConnectionsCount { get; private set; }
-    public IEnumerable<int> ConnectedIds => connectedIds[..(ConnectionsCount - 1)];
+    public IEnumerable<int> ConnectedIds => connectedIds[..ConnectionsCount];
     public int DistanceFromCorners { get; private set; } = -1;
     public bool IsCorner => ConnectionsCount == 2;
     public bool IsEdge => ConnectionsCount == 3;
+    public Point? Location { get; private set; } = null;
 
     public Light(int id)
     {
@@ -34,6 +36,12 @@ internal struct Light
         if (DistanceFromCorners < 0 || distance < DistanceFromCorners)
             DistanceFromCorners = distance;
 
+        return this;
+    }
+
+    public Light SetLocation(Point location)
+    {
+        Location = location;
         return this;
     }
     
@@ -89,7 +97,42 @@ public static class Day06
         int[] cornerIds = lights.Values.Where(light => light.IsCorner).Select(light => light.Id).ToArray();
         _ = CalculateDistancesFromCorners(lights, cornerIds);
         
-        
+        lights[cornerIds[0]] = lights[cornerIds[0]].SetLocation(new Point(0, 0));
+        Size delta = new(1, 0);
+        Light previousLight = lights[cornerIds[0]];
+        int neighborId = lights[cornerIds[0]].ConnectedIds.First();
+        while (true)
+        {
+            Light light = lights[neighborId];
+            light.SetLocation(previousLight.Location!.Value + delta);
+            lights[neighborId] = light;
+
+            if (light.IsCorner)
+                break;
+            
+            bool lightFound = false;
+            foreach (int id in light.ConnectedIds)
+            {
+                if (lights[id].Location is not null)
+                    continue;
+                
+                if (lights[id].IsCorner || lights[id].IsEdge)
+                {
+                    neighborId = id;
+                    lightFound = true;
+                    break;
+                }
+            }
+
+            if (!lightFound)
+                break;
+            
+            previousLight = light;
+        }
+
+        //lights[1] = lights[1].SetLocation(new Point(47, 30));
+        //lights[2] = lights[2].SetLocation(new Point(29, 59));
+        //lights[3] = lights[3].SetLocation(new Point(56, 35));
         
         return string.Empty;
     }
@@ -115,8 +158,7 @@ public static class Day06
             {
                 int currentId = int.Parse(s);
                 
-                lights[light.Id] = light.ConnectTo(currentId);
-                
+                lights[light.Id] = light.ConnectTo(currentId);;
                 if (lights.TryGetValue(currentId, out Light otherLight))
                 {
                     lights[otherLight.Id] = otherLight.ConnectTo(id);
